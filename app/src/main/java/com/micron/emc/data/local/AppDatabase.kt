@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.micron.emc.data.local.dao.ProjectDao
 import com.micron.emc.data.local.dao.TaskDao
 import com.micron.emc.data.local.entity.AuditLogEntity
 import com.micron.emc.data.local.entity.EvidenceEntity
@@ -24,6 +25,7 @@ import com.micron.emc.data.local.entity.TestResultEntity
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
+    abstract fun projectDao(): ProjectDao
 
     companion object {
         @Volatile
