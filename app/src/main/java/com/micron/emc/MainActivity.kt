@@ -17,10 +17,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +28,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.micron.emc.ui.dashboard.DashboardViewModel
 import com.micron.emc.ui.theme.BgDarkBlue
 import com.micron.emc.ui.theme.BorderBlue
 import com.micron.emc.ui.theme.CardBg
@@ -54,7 +54,8 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    DashboardScreen()
+                    val dashboardViewModel: DashboardViewModel = viewModel()
+                    DashboardScreen(viewModel = dashboardViewModel)
                 }
             }
         }
@@ -62,8 +63,8 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun DashboardScreen() {
-    var isMonitoring by remember { mutableStateOf(true) }
+fun DashboardScreen(viewModel: DashboardViewModel) {
+    val uiState by viewModel.uiState.collectAsState()
 
     Column(
         modifier = Modifier
@@ -115,7 +116,7 @@ fun DashboardScreen() {
                 Icon(
                     Icons.Default.Shield,
                     contentDescription = null,
-                    tint = CyanNeon,
+                    tint = if (uiState.isMonitoring) CyanNeon else TextGray,
                     modifier = Modifier.size(56.dp)
                 )
                 Spacer(modifier = Modifier.width(16.dp))
@@ -125,34 +126,34 @@ fun DashboardScreen() {
                             modifier = Modifier
                                 .size(10.dp)
                                 .clip(CircleShape)
-                                .background(if (isMonitoring) GreenSafe else TextGray)
+                                .background(if (uiState.isMonitoring) GreenSafe else RedDanger)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            if (isMonitoring) "กำลังเฝ้าดู (ตัวอย่าง)" else "หยุดเฝ้าดู",
-                            color = if (isMonitoring) GreenSafe else TextGray,
+                            text = if (uiState.isMonitoring) "กำลังเฝ้าดู (ตัวอย่าง)" else "หยุดการเฝ้าดูแล้ว",
+                            color = if (uiState.isMonitoring) GreenSafe else RedDanger,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
                     }
-                    Text("ข้อมูลจำลอง • ยังไม่เชื่อมต่อข้อมูลอุปกรณ์", color = TextGray, fontSize = 12.sp)
+                    Text("ข้อมูลจำลอง • ตรวจล่าสุด: ${uiState.lastChecked}", color = TextGray, fontSize = 12.sp)
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { isMonitoring = !isMonitoring },
-                        border = BorderStroke(1.dp, if (isMonitoring) RedDanger else GreenSafe),
+                        onClick = viewModel::toggleMonitoring,
+                        border = BorderStroke(1.dp, if (uiState.isMonitoring) RedDanger else GreenSafe),
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                     ) {
                         Icon(
-                            if (isMonitoring) Icons.Default.Stop else Icons.Default.PlayArrow,
+                            if (uiState.isMonitoring) Icons.Default.Stop else Icons.Default.PlayArrow,
                             contentDescription = null,
-                            tint = if (isMonitoring) RedDanger else GreenSafe,
+                            tint = if (uiState.isMonitoring) RedDanger else GreenSafe,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            if (isMonitoring) "หยุดเฝ้าดู" else "เริ่มเฝ้าดู",
-                            color = if (isMonitoring) RedDanger else GreenSafe,
+                            if (uiState.isMonitoring) "หยุดเฝ้าดู" else "เริ่มเฝ้าดู",
+                            color = if (uiState.isMonitoring) RedDanger else GreenSafe,
                             fontSize = 12.sp
                         )
                     }
@@ -161,7 +162,6 @@ fun DashboardScreen() {
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -169,16 +169,18 @@ fun DashboardScreen() {
             InfoCard(
                 modifier = Modifier.weight(1f),
                 title = "RAM ว่าง",
-                value = "33.6%",
+                value = "${(uiState.ramUsage * 100).toInt()}%",
                 icon = Icons.Default.Memory,
-                color = PurpleRam
+                color = PurpleRam,
+                progress = uiState.ramUsage
             )
             InfoCard(
                 modifier = Modifier.weight(1f),
                 title = "พื้นที่จัดเก็บ",
-                value = "16.2%",
+                value = "${(uiState.storageUsage * 100).toInt()}%",
                 icon = Icons.Default.Storage,
                 color = OrangeWarning,
+                progress = uiState.storageUsage,
                 isWarning = true
             )
         }
@@ -190,16 +192,18 @@ fun DashboardScreen() {
             InfoCard(
                 modifier = Modifier.weight(1f),
                 title = "แบตเตอรี่",
-                value = "96%",
+                value = "${uiState.batteryLevel}%",
                 icon = Icons.Default.BatteryFull,
-                color = GreenSafe
+                color = GreenSafe,
+                progress = uiState.batteryLevel / 100f
             )
             InfoCard(
                 modifier = Modifier.weight(1f),
                 title = "เครือข่าย",
-                value = "Wi-Fi",
+                value = uiState.networkStatus,
                 icon = Icons.Default.Wifi,
-                color = CyanNeon
+                color = CyanNeon,
+                progress = 1f
             )
         }
 
@@ -227,6 +231,7 @@ fun InfoCard(
     value: String,
     icon: ImageVector,
     color: Color,
+    progress: Float,
     isWarning: Boolean = false
 ) {
     Card(
@@ -249,7 +254,7 @@ fun InfoCard(
             )
             Spacer(modifier = Modifier.height(8.dp))
             LinearProgressIndicator(
-                progress = 0.33f,
+                progress = progress.coerceIn(0f, 1f),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(4.dp)
